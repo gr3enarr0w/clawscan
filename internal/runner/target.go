@@ -129,7 +129,7 @@ func resolveTargetForOptions(opts Options) (resolvedTarget, error) {
 	if opts.TargetKind == "" {
 		return resolveTarget(opts.Target)
 	}
-	if opts.TargetKind != targetKindSkill && opts.TargetKind != targetKindPlugin && opts.TargetKind != targetKindTemplate {
+	if opts.TargetKind != targetKindSkill && opts.TargetKind != targetKindPlugin && opts.TargetKind != targetKindTemplate && opts.TargetKind != "repository-snapshot" {
 		return resolvedTarget{}, fmt.Errorf("unsupported target kind override: %s", opts.TargetKind)
 	}
 	if isURLTarget(opts.Target) {
