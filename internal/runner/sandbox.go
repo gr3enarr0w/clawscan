@@ -28,10 +28,11 @@ const (
 var sandboxRunIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
 
 type SandboxOptions struct {
-	Mode   string
-	Image  string
-	Env    []string
-	Mounts []SandboxMount
+	NoNetwork bool
+	Mode      string
+	Image     string
+	Env       []string
+	Mounts    []SandboxMount
 }
 
 type SandboxMount struct {
@@ -53,6 +54,7 @@ type resolvedSandbox struct {
 }
 
 type dockerCommandRunner struct {
+	Network  string
 	Host     CommandRunner
 	Env      map[string]string
 	Image    string
@@ -101,6 +103,9 @@ func sandboxMetadata(opts Options, env map[string]string) (SandboxMetadata, erro
 	if sandbox.Mode == SandboxModeDocker {
 		metadata.Image = sandbox.Image
 		metadata.Network = "on"
+		if opts.Sandbox.NoNetwork {
+			metadata.Network = "none"
+		}
 		metadata.Env = sandboxEnvNames(opts, env)
 		metadata.Mounts = effectiveSandboxMounts(opts.Sandbox.Mounts)
 	}
@@ -176,6 +181,7 @@ func commandRunnerForOptions(opts Options, ctx RunContext, env map[string]string
 	}
 	return dockerCommandRunner{
 		Host:     host,
+		Network:  metadata.Network,
 		Env:      env,
 		Image:    metadata.Image,
 		EnvNames: metadata.Env,
@@ -195,7 +201,11 @@ func (runner dockerCommandRunner) Run(command string, args []string, cwd string,
 }
 
 func (runner dockerCommandRunner) RunContext(ctx context.Context, command string, args []string, cwd string, timeout time.Duration) (CommandOutput, error) {
-	dockerArgs := []string{"run", "--rm", "--network", "bridge"}
+	network := "bridge"
+	if runner.Network == "none" {
+		network = "none"
+	}
+	dockerArgs := []string{"run", "--rm", "--network", network}
 	if runID := strings.TrimSpace(runner.Env[SandboxRunIDEnv]); runID != "" {
 		if !sandboxRunIDPattern.MatchString(runID) {
 			return CommandOutput{Started: boolPointer(false)}, fmt.Errorf("%s must be 1-64 letters, digits, dots, underscores or hyphens, starting with a letter or digit", SandboxRunIDEnv)
